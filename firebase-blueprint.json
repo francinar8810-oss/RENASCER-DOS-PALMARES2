@@ -1,0 +1,28 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "A student registered in the Renascer dos Palmares project.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Full name of the student" },
+        "photo": { "type": "string", "description": "Base64 encoded photo of the student" },
+        "birthDate": { "type": "string", "format": "date", "description": "Birth date of the student" },
+        "responsibleName": { "type": "string", "description": "Name of the responsible person" },
+        "contactNumber": { "type": "string", "description": "Contact phone number" },
+        "graduation": { "type": "string", "description": "Current graduation level" },
+        "educator": { "type": "string", "description": "Name of the educator" },
+        "projectName": { "type": "string", "description": "Name of the project" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the student was registered" },
+        "uid": { "type": "string", "description": "UID of the user who registered the student" }
+      },
+      "required": ["name", "birthDate", "responsibleName", "contactNumber", "graduation", "educator", "projectName", "uid"]
+    }
+  },
+  "firestore": {
+    "students/{studentId}": {
+      "schema": "Student",
+      "description": "Collection of registered students."
+    }
+  }
+}

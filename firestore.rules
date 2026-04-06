@@ -1,0 +1,113 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: students
+// Document ID: auto-generated
+// Fields:
+//   - name: string (required, 1-100 chars) - Full name of the student
+//   - photo: string (optional, base64) - Student photo
+//   - birthDate: string (required, ISO format) - Birth date
+//   - responsibleName: string (required, 1-100 chars) - Responsible person
+//   - contactNumber: string (required, 1-20 chars) - Contact phone
+//   - graduation: string (required, 1-50 chars) - Graduation level
+//   - educator: string (required, 1-100 chars) - Educator name
+//   - projectName: string (required, 1-100 chars) - Project name
+//   - createdAt: timestamp (required) - Creation time
+//   - uid: string (required) - Owner UID
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidString(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+             request.resource.data[field].size() >= minLen &&
+             request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, maxLen) {
+      return !(field in request.resource.data) || 
+             (request.resource.data[field] is string && request.resource.data[field].size() <= maxLen);
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "francinar8810@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidStudent(data) {
+      return hasRequiredFields(['name', 'birthDate', 'responsibleName', 'contactNumber', 'graduation', 'educator', 'projectName', 'uid', 'createdAt']) &&
+             hasOnlyAllowedFields(['name', 'photo', 'birthDate', 'responsibleName', 'contactNumber', 'graduation', 'educator', 'projectName', 'uid', 'createdAt', 'id']) &&
+             isValidString('name', 1, 100) &&
+             isValidOptionalString('photo', 2000000) && // Allow up to 2MB for base64 photo
+             isValidString('birthDate', 1, 30) &&
+             isValidString('responsibleName', 1, 100) &&
+             isValidString('contactNumber', 1, 20) &&
+             isValidString('graduation', 1, 50) &&
+             isValidString('educator', 1, 100) &&
+             isValidString('projectName', 1, 100) &&
+             data.uid == request.auth.uid &&
+             data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /students/{studentId} {
+      allow read: if isDocOwner() || isAdmin();
+      allow create: if isAuthenticated() && isValidStudent(request.resource.data) && uidUnchanged();
+      allow update: if isDocOwner() && isValidStudent(request.resource.data) && uidNotModified();
+      allow delete: if isDocOwner() || isAdmin();
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /test/connection {
+      allow read: if isAuthenticated();
+    }
+  }
+}
